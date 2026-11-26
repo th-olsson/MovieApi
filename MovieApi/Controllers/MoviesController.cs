@@ -52,6 +52,46 @@ namespace MovieApi.Controllers
             return Ok(movie);
         }
 
+        // GET: api/Movies/5/details
+        [HttpGet("{id}/details")]
+        public async Task<ActionResult<MovieDetailDto>> GetMovieDetails(int id)
+        {
+            var movie = await _context.Movie
+              .Where(m => m.Id == id)
+              .Select(m => new MovieDetailDto
+              {
+                  // Film data
+                  Id = m.Id,
+                  Title = m.Title,
+                  Year = m.Year,
+                  Duration = m.Duration,
+                  // Movie details
+                  Synopsis = m.MovieDetails != null ? m.MovieDetails.Synopsis : null,
+                  Language = m.MovieDetails != null ? m.MovieDetails.Language : null,
+                  Budget = m.MovieDetails != null ? m.MovieDetails.Budget : null,
+                  // Relationships
+                  Reviews = m.Reviews.Select(r => new ReviewDto
+                  {
+                      Id = r.Id,
+                      ReviewerName = r.ReviewerName,
+                      Rating = r.Rating,
+                      Comment = r.Comment
+                  }).ToList(),
+                  Actors = m.Actors.Select(a => new ActorDto
+                  {
+                      Id = a.Id,
+                      Name = a.Name,
+                      BirthYear = a.BirthYear
+                  }).ToList(),
+                  Genres = m.Genres.Select(g => g.Name).ToList()
+              })
+              .FirstOrDefaultAsync();
+
+            if (movie == null) return NotFound();
+
+            return Ok(movie);
+        }
+
         // PUT: api/Movies/5
         [HttpPut("{id}")]
         public async Task<IActionResult> PutMovie(int id, MovieUpdateDto updateDto)
