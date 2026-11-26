@@ -1,98 +1,111 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using MovieApi.DTOs;
 using MovieApi.Models;
 
-[Route("api/[controller]")]
-[ApiController]
-public class MoviesController : ControllerBase
+namespace MovieApi.Controllers
 {
-    private readonly MovieApiContext _context;
-    public MoviesController(MovieApiContext context)
+    [Route("api/[controller]")]
+    [ApiController]
+    public class MoviesController : ControllerBase
     {
-        _context = context;
-    }
-
-    // GET: api/Movie
-    [HttpGet]
-    public async Task<ActionResult<IEnumerable<Movie>>> GetMovie()
-    {
-        return await _context.Movie.ToListAsync();
-    }
-
-    // GET: api/Movie/5
-    [HttpGet("{id}")]
-    public async Task<ActionResult<Movie>> GetMovie(int id)
-    {
-        var movie = await _context.Movie.FindAsync(id);
-
-        if (movie == null)
+        private readonly MovieApiContext _context;
+        public MoviesController(MovieApiContext context)
         {
-            return NotFound();
+            _context = context;
         }
 
-        return movie;
-    }
-
-    // PUT: api/Movie/5
-    // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
-    [HttpPut("{id}")]
-    public async Task<IActionResult> PutMovie(int? id, Movie movie)
-    {
-        if (id != movie.Id)
+        // GET: api/Movies
+        [HttpGet]
+        public async Task<ActionResult<IEnumerable<MovieDto>>> GetMovies()
         {
-            return BadRequest();
+            var movies = await _context.Movie
+                .Select(m => new MovieDto
+                {
+                    Id = m.Id,
+                    Title = m.Title,
+                    Year = m.Year,
+                    Duration = m.Duration
+                })
+                .ToListAsync();
+
+            return Ok(movies);
         }
 
-        _context.Entry(movie).State = EntityState.Modified;
-
-        try
+        // GET: api/Movies/5
+        [HttpGet("{id}")]
+        public async Task<ActionResult<MovieDto>> GetMovie(int id)
         {
+            var movie = await _context.Movie
+              .Where(m => m.Id == id)
+              .Select(m => new MovieDto
+              {
+                  Id = m.Id,
+                  Title = m.Title,
+                  Year = m.Year,
+                  Duration = m.Duration
+              })
+              .FirstOrDefaultAsync();
+
+            if (movie == null) return NotFound();
+
+            return Ok(movie);
+        }
+
+        // PUT: api/Movies/5
+        [HttpPut("{id}")]
+        public async Task<IActionResult> PutMovie(int id, MovieUpdateDto updateDto)
+        {
+            var movie = await _context.Movie.FindAsync(id);
+
+            if (movie == null) return NotFound();
+
+            movie.Title = updateDto.Title;
+            movie.Year = updateDto.Year;
+            movie.Duration = updateDto.Duration;
+
             await _context.SaveChangesAsync();
+
+            return NoContent();
         }
-        catch (DbUpdateConcurrencyException)
+
+        // POST: api/Movies
+        [HttpPost]
+        public async Task<ActionResult<MovieDto>> PostMovie(MovieCreateDto createDto)
         {
-            if (!MovieExists(id))
+            var movie = new Movie
             {
-                return NotFound();
-            }
-            else
+                Title = createDto.Title,
+                Year = createDto.Year,
+                Duration = createDto.Duration
+            };
+
+            _context.Movie.Add(movie);
+            await _context.SaveChangesAsync();
+
+            var movieDto = new MovieDto
             {
-                throw;
-            }
+                Id = movie.Id,
+                Title = movie.Title,
+                Year = movie.Year,
+                Duration = movie.Duration
+            };
+
+            return CreatedAtAction(nameof(GetMovie), new { id = movie.Id }, movieDto);
         }
 
-        return NoContent();
-    }
-
-    // POST: api/Movie
-    // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
-    [HttpPost]
-    public async Task<ActionResult<Movie>> PostMovie(Movie movie)
-    {
-        _context.Movie.Add(movie);
-        await _context.SaveChangesAsync();
-
-        return CreatedAtAction("GetMovie", new { id = movie.Id }, movie);
-    }
-
-    // DELETE: api/Movie/5
-    [HttpDelete("{id}")]
-    public async Task<IActionResult> DeleteMovie(int? id)
-    {
-        var movie = await _context.Movie.FindAsync(id);
-        if (movie == null)
+        // DELETE: api/Movies/5
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> DeleteMovie(int id)
         {
-            return NotFound();
+            var movie = await _context.Movie.FindAsync(id);
+
+            if (movie == null) return NotFound();
+
+            _context.Movie.Remove(movie);
+            await _context.SaveChangesAsync();
+
+            return NoContent();
         }
-
-        _context.Movie.Remove(movie);
-        await _context.SaveChangesAsync();
-
-        return NoContent();
-    }
-
-    private bool MovieExists(int? id)
-    {
-        return _context.Movie.Any(e => e.Id == id);
     }
 }
