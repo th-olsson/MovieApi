@@ -1,98 +1,107 @@
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using MovieApi.DTOs;
 using MovieApi.Models;
 
-[Route("api/[controller]")]
-[ApiController]
-public class ActorsController : ControllerBase
+namespace MovieApi.Controllers
 {
-    private readonly MovieApiContext _context;
-    public ActorsController(MovieApiContext context)
+    [Route("api/[controller]")]
+    [ApiController]
+    public class ActorsController : ControllerBase
     {
-        _context = context;
-    }
-
-    // GET: api/Actor
-    [HttpGet]
-    public async Task<ActionResult<IEnumerable<Actor>>> GetActor()
-    {
-        return await _context.Actor.ToListAsync();
-    }
-
-    // GET: api/Actor/5
-    [HttpGet("{id}")]
-    public async Task<ActionResult<Actor>> GetActor(int id)
-    {
-        var actor = await _context.Actor.FindAsync(id);
-
-        if (actor == null)
+        private readonly MovieApiContext _context;
+        public ActorsController(MovieApiContext context)
         {
-            return NotFound();
+            _context = context;
         }
 
-        return actor;
-    }
-
-    // PUT: api/Actor/5
-    // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
-    [HttpPut("{id}")]
-    public async Task<IActionResult> PutActor(int? id, Actor actor)
-    {
-        if (id != actor.Id)
+        // GET: api/Actors
+        [HttpGet]
+        public async Task<ActionResult<IEnumerable<ActorDto>>> GetActors()
         {
-            return BadRequest();
+            var actors = await _context.Actor
+                .Select(a => new ActorDto
+                {
+                    Id = a.Id,
+                    Name = a.Name,
+                    BirthYear = a.BirthYear
+                })
+                .ToListAsync();
+
+            return Ok(actors);
         }
 
-        _context.Entry(actor).State = EntityState.Modified;
-
-        try
+        // GET: api/Actors/5
+        [HttpGet("{id}")]
+        public async Task<ActionResult<ActorDto>> GetActor(int id)
         {
+            var actor = await _context.Actor
+                .Where(a => a.Id == id)
+                .Select(a => new ActorDto
+                {
+                    Id = a.Id,
+                    Name = a.Name,
+                    BirthYear = a.BirthYear
+                })
+                .FirstOrDefaultAsync();
+
+            if (actor == null) return NotFound();
+
+            return Ok(actor);
+        }
+
+        // PUT: api/Actors/5
+        [HttpPut("{id}")]
+        public async Task<IActionResult> PutActor(int id, ActorUpdateDto updateDto)
+        {
+            var actor = await _context.Actor.FindAsync(id);
+
+            if (actor == null) return NotFound();
+
+            actor.Name = updateDto.Name;
+            actor.BirthYear = updateDto.BirthYear;
+
             await _context.SaveChangesAsync();
+
+            return NoContent();
         }
-        catch (DbUpdateConcurrencyException)
+
+        // POST: api/Actors
+        [HttpPost]
+        public async Task<ActionResult<ActorDto>> PostActor(ActorCreateDto createDto)
         {
-            if (!ActorExists(id))
+            var actor = new Actor
             {
-                return NotFound();
-            }
-            else
+                Name = createDto.Name,
+                BirthYear = createDto.BirthYear,
+            };
+
+            _context.Actor.Add(actor);
+            await _context.SaveChangesAsync();
+
+            var actorDto = new ActorDto
             {
-                throw;
-            }
+                Id = actor.Id,
+                Name = actor.Name,
+                BirthYear = actor.BirthYear
+            };
+
+            return CreatedAtAction(nameof(GetActor), new { id = actor.Id }, actorDto);
         }
 
-        return NoContent();
-    }
-
-    // POST: api/Actor
-    // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
-    [HttpPost]
-    public async Task<ActionResult<Actor>> PostActor(Actor actor)
-    {
-        _context.Actor.Add(actor);
-        await _context.SaveChangesAsync();
-
-        return CreatedAtAction("GetActor", new { id = actor.Id }, actor);
-    }
-
-    // DELETE: api/Actor/5
-    [HttpDelete("{id}")]
-    public async Task<IActionResult> DeleteActor(int? id)
-    {
-        var actor = await _context.Actor.FindAsync(id);
-        if (actor == null)
+        // DELETE: api/Actors/5
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> DeleteActor(int id)
         {
-            return NotFound();
+            var actor = await _context.Actor.FindAsync(id);
+
+            if (actor == null) return NotFound();
+
+            _context.Actor.Remove(actor);
+            await _context.SaveChangesAsync();
+
+            return NoContent();
         }
-
-        _context.Actor.Remove(actor);
-        await _context.SaveChangesAsync();
-
-        return NoContent();
-    }
-
-    private bool ActorExists(int? id)
-    {
-        return _context.Actor.Any(e => e.Id == id);
     }
 }
