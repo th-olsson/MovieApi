@@ -1,98 +1,104 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using MovieApi.DTOs;
 using MovieApi.Models;
 
-[Route("api/[controller]")]
-[ApiController]
-public class ReviewsController : ControllerBase
+namespace MovieApi.Controllers
 {
-    private readonly MovieApiContext _context;
-    public ReviewsController(MovieApiContext context)
+    [Route("api/[controller]")]
+    [ApiController]
+    public class ReviewsController : ControllerBase
     {
-        _context = context;
-    }
-
-    // GET: api/Review
-    [HttpGet]
-    public async Task<ActionResult<IEnumerable<Review>>> GetReview()
-    {
-        return await _context.Review.ToListAsync();
-    }
-
-    // GET: api/Review/5
-    [HttpGet("{id}")]
-    public async Task<ActionResult<Review>> GetReview(int id)
-    {
-        var review = await _context.Review.FindAsync(id);
-
-        if (review == null)
+        private readonly MovieApiContext _context;
+        public ReviewsController(MovieApiContext context)
         {
-            return NotFound();
+            _context = context;
         }
 
-        return review;
-    }
-
-    // PUT: api/Review/5
-    // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
-    [HttpPut("{id}")]
-    public async Task<IActionResult> PutReview(int? id, Review review)
-    {
-        if (id != review.Id)
+        // GET: api/Movies/5/Reviews
+        [HttpGet("/api/Movies/{movieId}/Reviews")]
+        public async Task<ActionResult<IEnumerable<ReviewDto>>> GetReviews(int movieId)
         {
-            return BadRequest();
+            var movieExists = await _context.Movie.AnyAsync(m => m.Id == movieId);
+
+            if (!movieExists) return NotFound();
+
+            var reviews = await _context.Review
+                .Where(r => r.MovieId == movieId)
+                .Select(r => new ReviewDto
+                {
+                    Id = r.Id,
+                    ReviewerName = r.ReviewerName,
+                    Comment = r.Comment,
+                    Rating = r.Rating
+                })
+                .ToListAsync();
+
+            return Ok(reviews);
         }
 
-        _context.Entry(review).State = EntityState.Modified;
-
-        try
+        // GET: api/Review/5
+        [HttpGet("{id}")]
+        public async Task<ActionResult<ReviewDto>> GetReview(int id)
         {
+            var review = await _context.Review
+                .Where(r => r.Id == id)
+                .Select(r => new ReviewDto
+                {
+                    Id = r.Id,
+                    ReviewerName = r.ReviewerName,
+                    Comment = r.Comment,
+                    Rating = r.Rating
+                })
+                .FirstOrDefaultAsync();
+
+            if (review == null) return NotFound();
+
+            return Ok(review);
+        }
+
+        // POST: api/Movies/5/Reviews
+        [HttpPost("/api/Movies/{movieId}/Reviews")]
+        public async Task<ActionResult<ReviewDto>> PostReview(ReviewCreateDto createDto, int movieId)
+        {
+            var movieExists = await _context.Movie.AnyAsync(m => m.Id == movieId);  
+
+            if (!movieExists) return NotFound();
+
+            var review = new Review
+            {
+                ReviewerName = createDto.ReviewerName,
+                Comment = createDto.Comment,
+                Rating = createDto.Rating,
+                MovieId = movieId
+            };
+
+            _context.Review.Add(review);
             await _context.SaveChangesAsync();
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            if (!ReviewExists(id))
+
+            var reviewDto = new ReviewDto
             {
-                return NotFound();
-            }
-            else
-            {
-                throw;
-            }
+                Id = review.Id,
+                ReviewerName = review.ReviewerName,
+                Comment = review.Comment,
+                Rating = review.Rating
+            };
+
+            return CreatedAtAction(nameof(GetReview), new { id = review.Id }, reviewDto);
         }
 
-        return NoContent();
-    }
-
-    // POST: api/Review
-    // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
-    [HttpPost]
-    public async Task<ActionResult<Review>> PostReview(Review review)
-    {
-        _context.Review.Add(review);
-        await _context.SaveChangesAsync();
-
-        return CreatedAtAction("GetReview", new { id = review.Id }, review);
-    }
-
-    // DELETE: api/Review/5
-    [HttpDelete("{id}")]
-    public async Task<IActionResult> DeleteReview(int? id)
-    {
-        var review = await _context.Review.FindAsync(id);
-        if (review == null)
+        // DELETE: api/Reviews/5
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> DeleteReview(int id)
         {
-            return NotFound();
+            var review = await _context.Review.FindAsync(id);
+
+            if (review == null) return NotFound();
+
+            _context.Review.Remove(review);
+            await _context.SaveChangesAsync();
+
+            return NoContent();
         }
-
-        _context.Review.Remove(review);
-        await _context.SaveChangesAsync();
-
-        return NoContent();
-    }
-
-    private bool ReviewExists(int? id)
-    {
-        return _context.Review.Any(e => e.Id == id);
     }
 }
