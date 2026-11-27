@@ -90,6 +90,22 @@ namespace MovieApi.Controllers
             return CreatedAtAction(nameof(GetActor), new { id = actor.Id }, actorDto);
         }
 
+        // POST: api/Movies/5/Actors/3
+        [HttpPost("/api/Movies/{movieId}/Actors/{actorId}")]
+        public async Task<IActionResult> AddActorToMovie(int movieId, int actorId)
+        {
+            var movie = await _context.Movie.Include(m => m.Actors).FirstOrDefaultAsync(m => m.Id == movieId);
+            var actor = await _context.Actor.FindAsync(actorId);
+
+            if (movie == null || actor == null) return NotFound();
+            if (movie.Actors.Any(a => a.Id == actorId)) return Conflict("Actor is already associated with the movie.");
+
+            movie.Actors.Add(actor);
+            await _context.SaveChangesAsync();
+
+            return NoContent();
+        }
+
         // DELETE: api/Actors/5
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteActor(int id)
