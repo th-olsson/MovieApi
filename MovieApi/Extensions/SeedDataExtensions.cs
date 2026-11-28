@@ -13,13 +13,15 @@ public static class SeedDataExtensions
         if (await context.Movie.AnyAsync()) return;
 
         // ---------- Genrer ----------
-        var drama = new Genre { Name = "Drama" };
-        var crime = new Genre { Name = "Crime" };
-        var action = new Genre { Name = "Action" };
-        var sciFi = new Genre { Name = "Sci-Fi" };
-        var thriller = new Genre { Name = "Thriller" };
-        var comedy = new Genre { Name = "Comedy" };
-        var adventure = new Genre { Name = "Adventure" };
+        var genres = await context.Genre.ToDictionaryAsync(g => g.Name);
+
+        var drama = genres["Drama"];
+        var crime = genres["Crime"];
+        var action = genres["Action"];
+        var sciFi = genres["Sci-Fi"];
+        var thriller = genres["Thriller"];
+        var comedy = genres["Comedy"];
+        var adventure = genres["Adventure"];
 
         // ---------- Skådespelare ----------
         var timRobbins = new Actor { Name = "Tim Robbins", BirthYear = 1958 };

@@ -85,6 +85,43 @@ namespace MovieApi.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Genre");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "Drama"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "Crime"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "Action"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "Sci-Fi"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Name = "Thriller"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Name = "Comedy"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Name = "Adventure"
+                        });
                 });
 
             modelBuilder.Entity("MovieApi.Models.Movie", b =>
