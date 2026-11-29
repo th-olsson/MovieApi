@@ -17,9 +17,26 @@ namespace MovieApi.Controllers
 
         // GET: api/Movies
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<MovieDto>>> GetMovies()
+        public async Task<ActionResult<IEnumerable<MovieDto>>> GetMovies([FromQuery] string? genre, [FromQuery] int? year, [FromQuery] string? actor)
         {
-            var movies = await _context.Movie
+            var query = _context.Movie.AsQueryable();
+            
+            if (!string.IsNullOrEmpty(genre))
+            {
+                query = query.Where(m => m.Genres.Any(g => g.Name == genre));
+            }
+
+            if (year.HasValue)
+            {
+                query = query.Where(m => m.Year == year.Value);
+            }
+
+            if (!string.IsNullOrEmpty(actor))
+            {
+                query = query.Where(m => m.Actors.Any(a => a.Name == actor));
+            }
+
+            var movies = await query
                 .Select(m => new MovieDto
                 {
                     Id = m.Id,
